@@ -2,177 +2,159 @@ package main
 
 import (
 	"fmt"
-	"github.com/yourusername/conditional-narrative-engine/narrative"
+	"log"
+
+	"conditional-narrative-engine/narrative"
 )
 
 func main() {
+	// Define narrative nodes and choices
+	nodes := []narrative.Node{
+		{
+			ID:   "start",
+			Text: "You wake up in a mysterious forest. A path splits into two directions.",
+			Choices: []narrative.Choice{
+				{
+					ID:         "go_left",
+					Text:       "Go left, deeper into the forest.",
+					NextNodeID: "forest_left",
+					Events: []narrative.Event{ // Example event: add item
+						{
+							Type: narrative.InventoryEvent,
+							Payload: map[string]interface{}{
+								"action": "add",
+								"item":   "rusty_sword",
+								"quantity": 1,
+							},
+						},
+						{
+							Type: narrative.QuestEvent,
+							Payload: map[string]interface{}{
+								"quest_id": "find_town",
+								"state":    "started",
+							},
+						},
+					},
+				},
+				{
+					ID:         "go_right",
+					Text:       "Go right, towards a glimmer of light.",
+					NextNodeID: "forest_right",
+					Events: []narrative.Event{ // Example event: dialogue
+						{
+							Type: narrative.DialogueEvent,
+							Payload: map[string]interface{}{
+								"speaker": "narrator",
+								"message": "You feel a strange presence.",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			ID:   "forest_left",
+			Text: "You encounter a grumpy troll demanding a toll.",
+			Choices: []narrative.Choice{
+				{
+					ID:         "fight_troll",
+					Text:       "Fight the troll.",
+					NextNodeID: "troll_battle",
+					Conditions: []narrative.Condition{ // Example condition (not yet processed by engine)
+						{
+							Type: narrative.HasItemCondition,
+							Payload: map[string]interface{}{
+								"item": "rusty_sword",
+							},
+						},
+					},
+					Events: []narrative.Event{
+						{
+							Type: narrative.QuestEvent,
+							Payload: map[string]interface{}{
+								"quest_id": "defeat_troll",
+								"state":    "active",
+							},
+						},
+					},
+				},
+				{
+					ID:         "run_away",
+					Text:       "Run away!",
+					NextNodeID: "start", // Back to start for now
+				},
+			},
+		},
+		{
+			ID:      "forest_right",
+			Text:    "You find a hidden glade with a magical spring.",
+			Choices: []narrative.Choice{},
+		},
+		{
+			ID:   "troll_battle",
+			Text: "You bravely faced the troll! What will you do next?",
+			Choices: []narrative.Choice{
+				{
+					ID:         "collect_loot",
+					Text:       "Collect troll loot.",
+					NextNodeID: "forest_left", // Go back for simplicity
+					Events: []narrative.Event{
+						{
+							Type: narrative.InventoryEvent,
+							Payload: map[string]interface{}{
+								"action": "add",
+								"item":   "troll_tooth",
+								"quantity": 3,
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
 	// Create a new narrative engine
-	engine := narrative.NewEngine()
-
-	// Define some initial game state variables
-	gameState := make(map[string]interface{})
-	gameState["hasSword"] = false
-	gameState["gold"] = 10
-
-	// --- Define Narrative Nodes ---
-
-	startNode := narrative.Node{
-		ID:   "start",
-		Text: "You stand at a crossroads. A path leads to a dark cave, another to a bustling village.",
-		Choices: []narrative.Choice{
-			{
-				Text:       "Enter the dark cave.",
-				NextNodeID: "cave_entrance",
-			},
-			{
-				Text:       "Head to the village.",
-				NextNodeID: "village_gate",
-			},
-		},
+	engine, err := narrative.NewEngine(nodes, "start")
+	if err != nil {
+		log.Fatalf("Failed to create narrative engine: %v", err)
 	}
 
-	caveEntranceNode := narrative.Node{
-		ID:   "cave_entrance",
-		Text: "The cave is dark and foreboding. You hear growling.",
-		Choices: []narrative.Choice{
-			{
-				Text:       "Proceed deeper (requires sword).",
-				NextNodeID: "deep_cave",
-				Conditions: []narrative.Condition{
-					func(gs map[string]interface{}) bool {
-						hasSword, ok := gs["hasSword"].(bool)
-						return ok && hasSword
-					},
-				},
-			},
-			{
-				Text:       "Flee the cave.",
-				NextNodeID: "start",
-			},
-		},
-	}
+	fmt.Println("--- Narrative Start ---")
 
-	deepCaveNode := narrative.Node{
-		ID:   "deep_cave",
-		Text: "You bravely enter the deep cave. It's empty... for now. You find a shiny object!",
-		Choices: []narrative.Choice{
-			{
-				Text:       "Return to the crossroads.",
-				NextNodeID: "start",
-				Events: []narrative.Event{
-					func(gs map[string]interface{}) { gs["foundShinyObject"] = true },
-				},
-			},
-		},
-	}
-
-	villageGateNode := narrative.Node{
-		ID:   "village_gate",
-		Text: "You arrive at the village gate. A guard asks for a toll of 5 gold.",
-		Choices: []narrative.Choice{
-			{
-				Text:       "Pay the toll (5 gold).",
-				NextNodeID: "village_square",
-				Conditions: []narrative.Condition{
-					func(gs map[string]interface{}) bool {
-						gold, ok := gs["gold"].(int)
-						return ok && gold >= 5
-					},
-				},
-				Events: []narrative.Event{
-					func(gs map[string]interface{}) { gs["gold"] = gs["gold"].(int) - 5 },
-				},
-			},
-			{
-				Text:       "Turn back.",
-				NextNodeID: "start",
-			},
-		},
-	}
-
-	villageSquareNode := narrative.Node{
-		ID:   "village_square",
-		Text: "You are in the bustling village square. A merchant offers a sword for 10 gold.",
-		Choices: []narrative.Choice{
-			{
-				Text:       "Buy the sword (10 gold).",
-				NextNodeID: "village_square", // Stay in square after purchase
-				Conditions: []narrative.Condition{
-					func(gs map[string]interface{}) bool {
-						gold, ok := gs["gold"].(int)
-						return ok && gold >= 10 && !gs["hasSword"].(bool)
-					},
-				},
-				Events: []narrative.Event{
-					func(gs map[string]interface{}) {
-						gs["gold"] = gs["gold"].(int) - 10
-						gs["hasSword"] = true
-					},
-				},
-			},
-			{
-				Text:       "Return to the crossroads.",
-				NextNodeID: "start",
-			},
-		},
-	}
-
-	// Add nodes to the engine
-	engine.AddNode(startNode)
-	engine.AddNode(caveEntranceNode)
-	engine.AddNode(deepCaveNode)
-	engine.AddNode(villageGateNode)
-	engine.AddNode(villageSquareNode)
-
-	// --- Simulate Narrative Flow ---
-
-	fmt.Println("--- Starting Narrative ---")
-	engine.StartNarrative("start", gameState)
-
-	printCurrentState := func() {
-		fmt.Printf("\n===========================\n")
-		fmt.Printf("Current State: %v\n", gameState)
+	// Game loop simulation
+	for {
 		currentNode := engine.GetCurrentNode()
-		if currentNode.ID == "" {
-			fmt.Println("Narrative ended or no current node.")
-			return
+		fmt.Printf("\nNode: %s\nText: %s\n", currentNode.ID, currentNode.Text)
+		if len(currentNode.Choices) == 0 {
+			fmt.Println("End of this narrative path.")
+			break
 		}
-		fmt.Printf("Current Node: %s (ID: %s)\n", currentNode.Text, currentNode.ID)
-		fmt.Println("Available Choices:")
-		validChoices := engine.GetValidChoices()
-		if len(validChoices) == 0 {
-			fmt.Println("  (No valid choices currently available)")
+
+		fmt.Println("Choices:")
+		for _, choice := range currentNode.Choices {
+			fmt.Printf("  [%s] %s\n", choice.ID, choice.Text)
 		}
-		for i, choice := range validChoices {
-			fmt.Printf("  [%d] %s\n", i, choice.Text)
+
+		fmt.Print("Enter your choice ID: ")
+		var choiceID string
+		fmt.Scanln(&choiceID)
+
+		// Choose a path and get triggered events
+		_, triggeredEvents, err := engine.Choose(choiceID)
+		if err != nil {
+			fmt.Printf("Error choosing: %v. Please try again.\n", err)
+			continue
+		}
+
+		// Process triggered events (in a real game, this would dispatch to specific handlers)
+		if len(triggeredEvents) > 0 {
+			fmt.Println("--- Events Triggered ---")
+			for _, event := range triggeredEvents {
+				fmt.Printf("  Type: %s, Payload: %v\n", event.Type, event.Payload)
+			}
+			fmt.Println("------------------------")
 		}
 	}
 
-	printCurrentState()
-
-	fmt.Println("\n--- Choosing 'Head to the village.' ---")
-	engine.Choose(1) // Choice 1 from startNode (Head to village)
-	printCurrentState()
-
-	fmt.Println("\n--- Choosing 'Pay the toll (5 gold).' ---")
-	engine.Choose(0) // Choice 0 from villageGateNode (Pay toll)
-	printCurrentState()
-
-	fmt.Println("\n--- Choosing 'Buy the sword (10 gold).' ---")
-	engine.Choose(0) // Choice 0 from villageSquareNode (Buy sword)
-	printCurrentState()
-
-	fmt.Println("\n--- Choosing 'Return to the crossroads.' ---")
-	engine.Choose(1) // Choice 1 from villageSquareNode (Return to crossroads)
-	printCurrentState()
-
-	fmt.Println("\n--- Choosing 'Enter the dark cave.' ---")
-	engine.Choose(0) // Choice 0 from startNode (Enter dark cave)
-	printCurrentState()
-
-	fmt.Println("\n--- Choosing 'Proceed deeper (requires sword).' ---")
-	engine.Choose(0) // Choice 0 from caveEntranceNode (Proceed deeper)
-	printCurrentState()
-
-	fmt.Println("\n--- Narrative Simulation Complete ---")
+	fmt.Println("\n--- Narrative End ---")
 }

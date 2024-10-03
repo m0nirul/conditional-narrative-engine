@@ -1,47 +1,55 @@
 package narrative
 
-// Node represents a single point in the narrative flow, typically containing dialogue and choices.
-type Node struct {
-	ID      string
-	Text    string
-	Choices []Choice
-	// Future: Add properties like 'OnEnterEvents', 'OnExitEvents', etc.
+// EventType defines the type of event being triggered.
+type EventType string
+
+const (
+	// InventoryEvent represents an event related to inventory changes.
+	InventoryEvent EventType = "inventory"
+	// QuestEvent represents an event related to quest state changes.
+	QuestEvent EventType = "quest"
+	// DialogueEvent represents an event related to dialogue-specific actions.
+	DialogueEvent EventType = "dialogue"
+	// GenericEvent for events without a specific predefined type.
+	GenericEvent EventType = "generic"
+)
+
+// Event represents an action or change triggered by a narrative choice.
+type Event struct {
+	Type    EventType              `json:"type"`
+	Payload map[string]interface{} `json:"payload"`
 }
 
-// Choice represents an option presented to the player, leading to another node.
+// ConditionType defines the type of condition to be evaluated.
+type ConditionType string
+
+const (
+	// HasItemCondition checks if the player has a specific item.
+	HasItemCondition ConditionType = "has_item"
+	// QuestStateCondition checks the state of a quest.
+	QuestStateCondition ConditionType = "quest_state"
+	// AttributeCondition checks a player attribute (e.g., strength, charisma).
+	AttributeCondition ConditionType = "attribute"
+)
+
+// Condition represents a requirement that must be met for a choice to be available or a path to open.
+type Condition struct {
+	Type    ConditionType          `json:"type"`
+	Payload map[string]interface{} `json:"payload"`
+}
+
+// Choice represents an option a player can select to advance the narrative.
 type Choice struct {
-	ID           string // Optional, for tracking or analytics. If empty, a unique one can be generated.
-	Text         string
-	TargetNodeID string
-	Conditions   []Condition // Conditions that must be met for this choice to be available
-	Events       []Event     // Events to trigger when this choice is selected
+	ID         string      `json:"id"`
+	Text       string      `json:"text"`
+	NextNodeID string      `json:"nextNodeID"`
+	Conditions []Condition `json:"conditions"` // Conditions that must be met for this choice to be available
+	Events     []Event     `json:"events"`     // Events triggered when this choice is selected
 }
 
-// Condition defines an interface for evaluating whether a choice or path is available.
-// Concrete implementations will define specific conditions (e.g., flag set, item owned).
-type Condition interface {
-	Evaluate(state *State) bool
-}
-
-// Event defines an interface for actions that occur when a choice is made or a node is entered/exited.
-// Concrete implementations will define specific actions (e.g., set flag, add item, change variable).
-type Event interface {
-	Apply(state *State) error
-}
-
-// State holds the current progress and variables of the narrative for a player session.
-type State struct {
-	CurrentNodeID string                 `json:"current_node_id"`
-	Flags         map[string]bool        `json:"flags"`
-	Variables     map[string]interface{} `json:"variables"` // Flexible storage for various game data
-	// Future: Add inventory, quest states, etc.
-}
-
-// NewState creates a new initial narrative state.
-func NewState(initialNodeID string) *State {
-	return &State{
-		CurrentNodeID: initialNodeID,
-		Flags:         make(map[string]bool),
-		Variables:     make(map[string]interface{}),
-	}
+// Node represents a point in the narrative flow.
+type Node struct {
+	ID      string   `json:"id"`
+	Text    string   `json:"text"`
+	Choices []Choice `json:"choices"`
 }
